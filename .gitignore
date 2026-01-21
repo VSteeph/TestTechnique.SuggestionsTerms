@@ -1,0 +1,10 @@
+## --- Build Results ---
+[Bb]in/
+[Oo]bj/
+/TestResults
+
+## --- Rider / JetBrains Specifics ---
+# Rider configuration folder
+.idea/
+# Individual module files (rarely needed in source control for C#)
+*.sln.iml

@@ -1,0 +1,147 @@
+﻿@page "/"
+@using TestTechnique.suggestions.Infrastructure
+@rendermode InteractiveServer
+@inject ISimpleLogger Logger
+@inject IWordRepository WordRepository
+@inject IWordsSuggestion SuggestionService
+
+<PageTitle>Index</PageTitle>
+<div class="container mt-5" style="height: 90vh;">
+    
+    <div class="d-flex justify-content-start mb-4">
+        <button class="btn btn-outline-secondary" @onclick="OpenModal">
+            Liste de mots...
+        </button>
+    </div>
+
+    <h1>Suggestions de terme</h1>
+
+    <div class="input-group mb-3">
+        <span class="input-group-text">Nbre</span>
+        <input type="number" class="form-control" style="max-width: 80px;" @bind="NumberOfResults" min="1" max="50">
+        
+        <input type="text" class="form-control" placeholder="Chercher un terme" aria-label="Search term" @bind="SearchTerm" >
+        
+        <button class="btn btn-primary" type="button" @onclick="Search">Chercher</button>
+    </div>
+
+    <div class="row h-100 pb-5">
+        <div class="col-md-6 d-flex flex-column">
+            <label class="form-label fw-bold text-secondary">Results</label>
+            <textarea class="form-control flex-grow-1" 
+                  readonly 
+                  value="@ResultsText"
+                  style="resize: none; background-color: #f8f9fa;"></textarea>
+        </div>
+
+        <div class="col-md-6 d-flex flex-column">
+            <label class="form-label fw-bold text-secondary">Logs</label>
+            <textarea class="form-control flex-grow-1" 
+                    value="@Logger.GetLog()"
+                  readonly 
+                  style="resize: none; background-color: #f8f9fa;"></textarea>
+        </div>
+    </div>
+</div>
+
+@if (IsModalVisible)
+{
+    <div class="modal" style="display: block; background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Dictionnaires de mots</h5>
+                    <button type="button" class="btn-close" @onclick="CloseModal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <ul>
+                        @foreach (var word in WordRepository.GetWords())
+                        {
+                            <li class="list-group-item">
+                                <button class="btn btn-sm btn-outline-danger border-0" @onclick="() => RemoveWord(word)">
+                                    x
+                                </button>
+                                <span>@word</span>
+                            </li>
+                        }
+
+                    </ul>
+                </div>
+
+                <div class="modal-footer">
+                    <input type="text" class="form-control" placeholder="Tapez un mot à ajouter..." @bind="WordToAdd"/>
+                    <button type="button" class="btn btn-secondary" @onclick="AddWord">Ajouter</button>
+                </div>
+                
+            </div>
+        </div>
+    </div>
+}
+@code {
+    //On aurait pu faire mieux l'organisation du Front mais ce n'était pas ma priorité pour le test
+    private bool IsModalVisible = false;
+    private string WordToAdd { get; set; } 
+    private string SearchTerm { get; set; } = "";
+    private int NumberOfResults { get; set; } = 5;
+    private string ResultsText { get; set; } = "";
+
+    protected override void OnInitialized()
+    {
+        Logger.OnLogAdded += RefreshUi;
+        //Fill
+        WordRepository.AddWord("chat");
+        WordRepository.AddWord("chien");
+        WordRepository.AddWord("éléphant");
+        WordRepository.AddWord("marais");
+        WordRepository.AddWord("gros");
+        WordRepository.AddWord("gras");
+    }
+    
+    private void RefreshUi()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+    
+    private void OpenModal()
+    {
+        IsModalVisible = true;
+    }
+
+    private void CloseModal()
+    {
+        IsModalVisible = false;
+    }
+
+    private void AddWord()
+    {
+        WordRepository.AddWord(WordToAdd);
+        WordToAdd = "";
+    }
+
+    private void RemoveWord(string word)
+    {
+        WordRepository.RemoveWord(word);
+    }
+    
+    private void Search()
+    {
+        if (string.IsNullOrWhiteSpace(SearchTerm))
+        {
+            ResultsText = "Veuillez entrer un mot.";
+            return;
+        }
+        
+        var suggestions = SuggestionService.GetSuggestionsFromWord(SearchTerm, NumberOfResults);
+        
+        if (suggestions.Any())
+        {
+            ResultsText = string.Join(Environment.NewLine, suggestions.Select(s => $"{s.Word} - {s.DifferenceScore} diff"));
+        }
+        else
+        {
+            ResultsText = "Aucune suggestion trouvée.";
+        }
+    }
+
+}
